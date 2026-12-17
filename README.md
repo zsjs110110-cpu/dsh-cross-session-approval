@@ -1,6 +1,6 @@
-# dsh-cross-session-approval（0.3.12）
+# dsh-cross-session-approval（0.3.13）
 
-DeepSeek Harness（DSH）**0.2.x** 的跨会话任务派发插件（bundle），提供 **10 个工具**：创建顶层持久会话、发送任务、回传结果、查询状态与消息、列出会话、批量投递、改名、归档及跨会话审批。
+DeepSeek Harness（DSH）**0.2.x / 0.3.x** 的跨会话任务派发插件（bundle），提供 **10 个工具**：创建顶层持久会话、发送任务、回传结果、查询状态与消息、列出会话、批量投递、改名、归档及跨会话审批。
 
 插件包含跨会话审批桥、子会话权限夹紧（A：发布前三维；F：派生入口），以及用于会话寻址的 `cs_` base62 别名。创建任务后即可继续当前会话，任务结果通过回信返回。
 
@@ -8,16 +8,16 @@ DeepSeek Harness（DSH）**0.2.x** 的跨会话任务派发插件（bundle），
 
 ## 安装与加载
 
-需要 Node.js **18 或以上**，以及已配置可用模型的 DeepSeek Harness **0.2.x** profile。宿主 peer 依赖要求为 `>=0.2.0-rc.2 <0.3.0`；具体依赖见 `package.json`。本插件是宿主 bundle，不是独立运行的 MCP 服务。
+需要 Node.js **18 或以上**，以及已配置可用模型的 DeepSeek Harness **0.2.x / 0.3.x** profile。兼容性实现以 0.2.0-rc.2 为基线，并已针对 0.3.0-rc.3 适配；宿主要求为 `engines.dsh: >=0.2.0-rc.2 <0.4.0-0`（8 个 peer 依赖同范围；`-0` 上界排除 0.4 的预发布版），具体见 `package.json`。本插件是宿主 bundle，不是独立运行的 MCP 服务。
 
-以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。插件已发布到 npm（`dsh-cross-session-approval@0.3.12`），安装方式有三种。
+以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。插件已发布到 npm（`dsh-cross-session-approval@0.3.13`），安装方式有三种。
 
-**方式一（npm，推荐）**：在目标 profile 目录下安装，npm 会自动解析 `@deepseek-ai/*` peer 依赖（`0.2.0-rc.2` 系）。
+**方式一（npm，推荐）**：在目标 profile 目录下安装，npm 会自动解析 `@deepseek-ai/*` peer 依赖（`0.2.x / 0.3.x`）。
 
 ```powershell
 $profileDir = Join-Path $HOME ".dsh/profiles/dev"
 cd $profileDir
-npm install dsh-cross-session-approval@0.3.12
+npm install dsh-cross-session-approval@0.3.13
 ```
 
 **方式二（GitHub Release tarball）**：适用于通过 `dsh plugin` 安装的场景；awesome-dsh-plugin 市场目录也使用此 URL。
@@ -117,7 +117,7 @@ cross_session_send({ session_id: "cs_XXXXXXXXXX", message: "请再核对配置�
 - `agent_preset`：宿主提供的 agent preset（自定义模式）ID。默认继承调用者；显式指定不存在的模式会报错并附可用列表。它影响工具和提示词，沙箱权限及模型路由由各自配置控制。
 - `cwd`：已存在的绝对目录，默认取调用者解析出的工作区根目录。非最高档调用者只能选择其工作区根目录或内部目录，按 realpath 校验，指向外部的 junction 不算包含；最高档调用者可指定任意已存在绝对目录。选择不同目录会另开工作区，见下文已知边界。
 
-插件在 `session/created` 的同步前置监听器中重新解析调用者当前策略，写入沙箱档位与审批策略，再逐项精确读回复核。工作区须与创建意图一致；预设名仅在实际权限值与所选预设匹配时写入。任一步失败则拒绝创建，不投递任务。派发期间调用者权限发生变化也会拒绝，调用者需重试；投递前还须核对绑定该 Session 实例的夹紧凭证。
+插件在 `session/created` 的同步前置监听器中绑定本次创建（并做 strict 预检）；`agents.create` 返回后再重新解析调用者当前策略，写入沙箱档位与审批策略，再逐项精确读回复核。工作区须与创建意图一致；预设名仅在实际权限值与所选预设匹配时写入。任一步失败则拒绝创建，不投递任务。派发期间调用者权限发生变化也会拒绝，调用者需重试；投递前还须核对绑定该 Session 实例的夹紧凭证。
 
 以部署默认 `workspace-write/ask` 为例（省略 `permission`、`cwd`）：
 
@@ -139,9 +139,10 @@ cross_session_send({ session_id: "cs_XXXXXXXXXX", message: "请再核对配置�
 
 ### F：派生入口夹紧
 
-同一监听器处理非 A、带 `parentSession` 的会话创建通知，包括 fork 和恢复派生会话。默认 `forkPermission: cap`：
+F 在 `agent/created` 阶段处理非 A、带 `parentSession` 的派生会话，包括 fork、宿主 subagent 子会话（其 setup 里的工作目录设定此时已提交）和恢复派生会话。默认 `forkPermission: cap`：
 
-- 源会话活跃：按源当前策略限制三维权限。工作区必须在源工作区内，源为最高档时跳过此包含检查。
+- 工作区口径以宿主 `workingDirectory` 投影为准（DSH 0.3.0 起会跟随 `enter_worktree` 等移动，`header.cwd` 只是初始项目）；冷会话没有投影可读，仍按 `header.cwd` 归类（宿主自己的 cwd 过滤也如此）。
+- 源会话活跃：按源当前策略限制三维权限。子工作区须在源当前工作区内，或精确等于源会话曾用过的某个历史工作区根（例如 fork 到进入 worktree 之前的历史），源为最高档时跳过此包含检查。
 - 源会话未加载：`cap` 按部署默认预设与部署根目录限制；越界或 realpath 解析失败则拒绝。此上限不代表源会话的当前权限。`strict` 直接拒绝未加载源的派生。
 - `off`：关闭 F，不访问 F 的可选权限服务。
 
@@ -223,7 +224,7 @@ subagent 工厂、GUI 新建、普通远程 `session.create`、其他插件的�
 - 必需服务通过 Cordis `inject` 声明：`tools`、`agents`、`sessionPersistence`、`agentDefaultModel`、`agentPresets`、`workspaceRegistry`、`sessionQuery`、`sessionTitle`。缺少必需服务时，Cordis 可能使插件等待，工具不会完成注册。
 - 四个权限服务 `sandboxPolicy`、`permissionPresets`、`sessions`、`approval` 在运行时可选获取，不列入 `inject`。缺少任一服务会告警、停用桥并拒绝启用的 A/F 对应创建；其余工具仍可使用。`@deepseek-ai/dsh-scope` 导入失败只停用桥并告警，不关闭 A/F 或其他 9 个工具。
 - 投递使用运行时 Agent 的 `steer`、`followup`、`inject` 能力；会话持久化查询使用 `stat(id).header`。agent preset 通过投影与静态 header 解析，创建时写入 `meta.agentPreset`，恢复时优先使用登记的 preset。若 preset 解析/挂载失败，恢复会返回错误并**不投递消息**，不会生成只有插件工具的轻量 Agent；缺少 presetId 时回退 `agentPresets.defaultId`。
-- `package.json` 声明 8 个宿主 peer 依赖；兼容性实现以 DSH 0.2.0-rc.2 为基准，其他 0.2.x 版本仍需验证服务契约。
+- `package.json` 声明 8 个宿主 peer 依赖；兼容性实现以 DSH 0.2.0-rc.2 为基准，并已针对 DSH 0.3.0-rc.3 适配（见版本记录）；其他 0.2.x / 0.3.x 版本仍需验证服务契约。
 
 | 路径 | 用途 |
 |---|---|
@@ -247,6 +248,7 @@ npm pack --dry-run
 
 ## 版本记录
 
+- **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，并允许子工作区精确等于源会话的历史工作区根；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。
 - **0.3.12**：修复 DSH 0.2.2-rc.1 下 `cross_session_spawn` 报 `cannot append before session/created completes` 的问题（issue #3）。根因：宿主在 `session/created` 同步广播期间把 Session 设为只读（`announcement !== "complete"` 时 `append` 被拒），而本插件原先在 `session/created` 监听器内同步 `append` 权限事件，第一条即被拒。修复分两支：①**spawn**——监听器只绑定会话实例不再 append，`agents.create` 返回后（广播已完成）再执行 `clampAfterCreation` 夹紧，对明确的时序错误做有限重试；②**fork**——同样走 `agents.create` 触发同一广播，原先同步 `clampDerivedPermission` 也会撞只读窗口。现在 `strict` 模式保留同步预检（源未加载 ⇒ 广播失败 ⇒ fork 被拒），`cap` 模式把派生夹紧推迟到广播结束后的微任务，失败则把会话隔离为最严档位（`never`/`read-only`，fail-closed 而非只告警）。
 - **0.3.11**：修复冷恢复/创建时 agent preset 挂载失败被静默吞掉的问题。`installPreset` 不再返回 `undefined` 后继续组合：presetId 缺失时回退宿主 `agentPresets.defaultId`（旧版服务由 `mount()` 使用默认语义），请求的 preset 失败时尝试默认 preset；默认 preset 也失败或 `agentPresets` 服务缺失时抛错，`cross_session_send` 返回错误并**不投递消息**。对应 issue #1。
 - **0.3.10**：补齐 0.3.9 **没修完**的那一半——0.3.9 把候选集的 cwd 比较写成 `normalizeCwd(header.cwd) !== cwd`，但 `send` / `reply` / `read` / `rename` / `archive` 传进来的是**未归一化的裸 `workspaceOf()`**，而 `normalizeCwd` 在 Windows 下会把路径小写化 ⇒ 比较恒不相等、候选集仍为空（症状：`status` 好了、`read`/`send` 照旧"找不到该别名"）。现在把归一化**收口到 `collectSessionIdCandidates` 入口**（`const root = normalizeCwd(cwd)`），8 个调用点一次覆盖。
@@ -255,4 +257,3 @@ npm pack --dry-run
 - **0.3.7**：修复指定不存在的 `agent_preset` 时，错误消息缺少可用列表的问题。
 - **0.3.6**：`cross_session_spawn` 新增可选参数 `agent_preset`，支持指定子会话的自定义模式；默认继承调用者。
 - **0.3.5**：修复 `cross_session_list` 无法正确读取标题快照、导致全部显示「(无标题)」的问题。
-
