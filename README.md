@@ -142,11 +142,11 @@ cross_session_send({ session_id: "cs_XXXXXXXXXX", message: "请再核对配置�
 F 在 `agent/created` 阶段处理非 A、带 `parentSession` 的派生会话，包括 fork、宿主 subagent 子会话（其 setup 里的工作目录设定此时已提交）和恢复派生会话。默认 `forkPermission: cap`：
 
 - 工作区口径以宿主 `workingDirectory` 投影为准（DSH 0.3.0 起会跟随 `enter_worktree` 等移动，`header.cwd` 只是初始项目）；冷会话没有投影可读，仍按 `header.cwd` 归类（宿主自己的 cwd 过滤也如此）。
-- 源会话活跃：按源当前策略限制三维权限。子工作区须在源当前工作区内，或精确等于源会话曾用过的某个历史工作区根（例如 fork 到进入 worktree 之前的历史），源为最高档时跳过此包含检查。
+- 源会话活跃：按源当前策略限制三维权限。子工作区须在源**当前**工作区内（按 `workingDirectory` 口径），源为最高档时跳过此包含检查。历史工作区根不视为当前授权——需要换到当前范围之外的旧根（例如 fork 回进入 worktree 之前的历史点）时，由创建/恢复路径拒绝，需另行单独授权。
 - 源会话未加载：`cap` 按部署默认预设与部署根目录限制；越界或 realpath 解析失败则拒绝。此上限不代表源会话的当前权限。`strict` 直接拒绝未加载源的派生。
 - `off`：关闭 F，不访问 F 的可选权限服务。
 
-F 只修改需要收窄的沙箱档位和审批策略，不写 `permission/preset`，写后读回复核。权限服务缺失时，启用的 A/F 对应创建路径拒绝。A/F 独立于审批桥：关闭桥不关闭 A/F，关闭 F 不影响 A。恢复派生会话也可能被收窄或拒绝。
+F 只修改需要收窄的沙箱档位和审批策略，不写 `permission/preset`，写后读回复核；任何夹紧或读回失败都会从 `agent/created` 监听器抛回宿主，宿主在监听器完成后才放行排队任务，因此失败会中止该 Agent 的创建/恢复（fail-closed，不再吞错后尝试降级）。权限服务缺失时，启用的 A/F 对应创建路径拒绝。A/F 独立于审批桥：关闭桥不关闭 A/F，关闭 F 不影响 A。恢复派生会话也可能被收窄或拒绝。
 
 ## 跨会话审批桥（0.3.0）
 
@@ -248,7 +248,7 @@ npm pack --dry-run
 
 ## 版本记录
 
-- **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，并允许子工作区精确等于源会话的历史工作区根；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。
+- **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，失败直接中止创建/恢复（不吞错降级），工作区仍按源当前工作区收敛、历史根不自动放行；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。
 - **0.3.12**：修复 DSH 0.2.2-rc.1 下 `cross_session_spawn` 报 `cannot append before session/created completes` 的问题（issue #3）。根因：宿主在 `session/created` 同步广播期间把 Session 设为只读（`announcement !== "complete"` 时 `append` 被拒），而本插件原先在 `session/created` 监听器内同步 `append` 权限事件，第一条即被拒。修复分两支：①**spawn**——监听器只绑定会话实例不再 append，`agents.create` 返回后（广播已完成）再执行 `clampAfterCreation` 夹紧，对明确的时序错误做有限重试；②**fork**——同样走 `agents.create` 触发同一广播，原先同步 `clampDerivedPermission` 也会撞只读窗口。现在 `strict` 模式保留同步预检（源未加载 ⇒ 广播失败 ⇒ fork 被拒），`cap` 模式把派生夹紧推迟到广播结束后的微任务，失败则把会话隔离为最严档位（`never`/`read-only`，fail-closed 而非只告警）。
 - **0.3.11**：修复冷恢复/创建时 agent preset 挂载失败被静默吞掉的问题。`installPreset` 不再返回 `undefined` 后继续组合：presetId 缺失时回退宿主 `agentPresets.defaultId`（旧版服务由 `mount()` 使用默认语义），请求的 preset 失败时尝试默认 preset；默认 preset 也失败或 `agentPresets` 服务缺失时抛错，`cross_session_send` 返回错误并**不投递消息**。对应 issue #1。
 - **0.3.10**：补齐 0.3.9 **没修完**的那一半——0.3.9 把候选集的 cwd 比较写成 `normalizeCwd(header.cwd) !== cwd`，但 `send` / `reply` / `read` / `rename` / `archive` 传进来的是**未归一化的裸 `workspaceOf()`**，而 `normalizeCwd` 在 Windows 下会把路径小写化 ⇒ 比较恒不相等、候选集仍为空（症状：`status` 好了、`read`/`send` 照旧"找不到该别名"）。现在把归一化**收口到 `collectSessionIdCandidates` 入口**（`const root = normalizeCwd(cwd)`），8 个调用点一次覆盖。
