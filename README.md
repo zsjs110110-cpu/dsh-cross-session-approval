@@ -216,7 +216,7 @@ subagent 工厂、GUI 新建、普通远程 `session.create`、其他插件的�
 
 **这是设计如此（不跨工作区寻址），不是缺陷。** 如果需要创建者持续查询或追加任务，应让子会话留在同一工作区；另开工作区时，需要接受创建者通过别名无法主动寻址、只能等待其回信的限制。0.3.8 的验证结果：目标工作区登记表含新会话记录，创建者通过别名调用 `status` / `read` / `send` / `archive` 均失败，而子会话回信成功送达。
 
-非最高档调用者传越界 `cwd` 会被直接拒绝。最高档调用者虽可指定任意已存在绝对目录，但若沙箱无法为其授予写权限（例如系统保护目录），会话可能**创建成功却不可用**，Windows 上可能出现 `SetNamedSecurityInfoW failed (Win32 5): grantWrite(...)`。应选择沙箱可访问的工作目录。
+非最高档调用者传越界 `cwd` 会被直接拒绝。最高档调用者虽可指定任意已存在绝对目录，但若沙箱无法为其授予写权限（例如系统保护目录），会话可能**创建成功却不可用**，Windows 上可能出现 `SetNamedSecurityInfoW failed (Win32 5): grantWrite(...)`。应选择沙箱可访问的工作目录。0.3.13 真实宿主实测（DSH 0.3.0-rc.3）：目录归当前用户所有、但 DACL 只授予 `Authenticated Users: Modify` 时，`workspace-write` 仍会在 `grantWrite` 阶段报 `SetNamedSecurityInfoW failed (Win32 5)`；给当前用户显式 `FullControl`（含 `WRITE_OWNER`）后，同一条命令审批通过并成功写入。
 
 ## 宿主集成与仓库结构
 
@@ -248,7 +248,7 @@ npm pack --dry-run
 
 ## 版本记录
 
-- **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，失败直接中止创建/恢复（不吞错降级），工作区仍按源当前工作区收敛、历史根不自动放行；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。
+- **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，失败直接中止创建/恢复（不吞错降级），工作区仍按源当前工作区收敛、历史根不自动放行；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。真实宿主全链路测试补充：`cross_session_spawn` 的 `reply_to` 传 `cs_` 别名时，先解析成真实 id 再写入登记表 `leadSessionId`，修复另开工作区的子会话按别名回信失败（旧实现把别名原文当候选 id，`resolveSessionRef` 无法换回真实会话）。
 - **0.3.12**：修复 DSH 0.2.2-rc.1 下 `cross_session_spawn` 报 `cannot append before session/created completes` 的问题（issue #3）。根因：宿主在 `session/created` 同步广播期间把 Session 设为只读（`announcement !== "complete"` 时 `append` 被拒），而本插件原先在 `session/created` 监听器内同步 `append` 权限事件，第一条即被拒。修复分两支：①**spawn**——监听器只绑定会话实例不再 append，`agents.create` 返回后（广播已完成）再执行 `clampAfterCreation` 夹紧，对明确的时序错误做有限重试；②**fork**——同样走 `agents.create` 触发同一广播，原先同步 `clampDerivedPermission` 也会撞只读窗口。现在 `strict` 模式保留同步预检（源未加载 ⇒ 广播失败 ⇒ fork 被拒），`cap` 模式把派生夹紧推迟到广播结束后的微任务，失败则把会话隔离为最严档位（`never`/`read-only`，fail-closed 而非只告警）。
 - **0.3.11**：修复冷恢复/创建时 agent preset 挂载失败被静默吞掉的问题。`installPreset` 不再返回 `undefined` 后继续组合：presetId 缺失时回退宿主 `agentPresets.defaultId`（旧版服务由 `mount()` 使用默认语义），请求的 preset 失败时尝试默认 preset；默认 preset 也失败或 `agentPresets` 服务缺失时抛错，`cross_session_send` 返回错误并**不投递消息**。对应 issue #1。
 - **0.3.10**：补齐 0.3.9 **没修完**的那一半——0.3.9 把候选集的 cwd 比较写成 `normalizeCwd(header.cwd) !== cwd`，但 `send` / `reply` / `read` / `rename` / `archive` 传进来的是**未归一化的裸 `workspaceOf()`**，而 `normalizeCwd` 在 Windows 下会把路径小写化 ⇒ 比较恒不相等、候选集仍为空（症状：`status` 好了、`read`/`send` 照旧"找不到该别名"）。现在把归一化**收口到 `collectSessionIdCandidates` 入口**（`const root = normalizeCwd(cwd)`），8 个调用点一次覆盖。
