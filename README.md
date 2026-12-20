@@ -234,7 +234,11 @@ subagent 工厂、GUI 新建、普通远程 `session.create`、其他插件的�
 | `lib/host-fallback.js`、`lib/compat/*.js` | 宿主模块解析失败时使用的兼容实现；运行所需 |
 | `cordis.patch.yml` | bundle 挂载与默认配置 |
 | `package.json` | 包元数据、导出及宿主依赖 |
-| `LICENSE` | MIT 许可证 |
+| `LICENSE` | 插件自有部分的 MITNC-1.0 与 DeepSeek 上游 MIT 声明 |
+
+## 许可证
+
+本仓库自有部分按 [MIT + NO CLAUDE（MITNC-1.0）](./LICENSE) 发布，源码可见，但并非 OSI 定义的开源许可证。`lib/host-fallback.js` 和 `lib/compat/*.js` 中的 DeepSeek Harness 兼容代码不在此次改授权范围内，上游 MIT 声明保留在同一份 `LICENSE`。此前已按 MIT 发布的 GitHub 版本和 npm 包不受此次变更影响。
 
 ## 打包分发
 
