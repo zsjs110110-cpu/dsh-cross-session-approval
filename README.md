@@ -238,7 +238,7 @@ subagent 工厂、GUI 新建、普通远程 `session.create`、其他插件的�
 
 ## 许可证
 
-本仓库自有部分按 [MIT + NO CLAUDE（MITNC-1.0）](./LICENSE) 发布，源码可见，但并非 OSI 定义的开源许可证。`lib/host-fallback.js` 和 `lib/compat/*.js` 中的 DeepSeek Harness 兼容代码不在此次改授权范围内，上游 MIT 声明保留在同一份 `LICENSE`。此前已按 MIT 发布的 GitHub 版本和 npm 包不受此次变更影响。
+本仓库自有部分按 [MIT + NO CLAUDE（MITNC-1.0）](./LICENSE) 发布，源码可见，但并非 OSI 定义的开源许可证。`lib/host-fallback.js` 和 `lib/compat/*.js` 中由本项目作者原创的部分也适用 MITNC-1.0；来自或改编自 DeepSeek Harness 的上游部分仍按 MIT 授权，上游声明保留在同一份 `LICENSE`。此前已按 MIT 发布的 GitHub 版本和 npm 包不受此次变更影响。
 
 ## 打包分发
 

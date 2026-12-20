@@ -4,10 +4,11 @@ Licensing scope
 MITNC-1.0 below applies to copyrightable original material in this plugin
 owned by zsjs110110-cpu. It does not apply to third-party material.
 
-DeepSeek Harness compatibility code in lib/host-fallback.js and
-lib/compat/*.js is excluded from this change. The upstream MIT notice is
-provided below. This change does not revoke any MIT permissions already
-received for earlier copies, releases, or npm packages.
+This scope includes original contributions by zsjs110110-cpu in
+lib/host-fallback.js and lib/compat/*.js. Portions taken or adapted from
+DeepSeek Harness retain their upstream MIT terms, reproduced below.
+This change does not revoke any MIT permissions already received for
+earlier copies, releases, or npm packages.
 
 MIT + NO CLAUDE License (MITNC-1.0)
 SPDX-License-Identifier: LicenseRef-MITNC-1.0
