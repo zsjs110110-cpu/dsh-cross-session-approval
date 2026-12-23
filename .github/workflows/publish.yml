@@ -1,0 +1,80 @@
+name: npm package release
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+      - 'next-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.pack.outputs.package }}
+      version: ${{ steps.pack.outputs.version }}
+      channel: ${{ steps.pack.outputs.channel }}
+      filename: ${{ steps.pack.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Ensure release commit is on main
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Syntax and bundle smoke checks
+        run: |
+          find lib -name '*.js' -print0 | xargs -0 -n1 node --check
+          node scripts/release-smoke.mjs
+      - name: Pack and validate package
+        id: pack
+        run: |
+          npm pack --ignore-scripts --json > pack.json
+          node scripts/verify-release.mjs pack.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: ${{ steps.pack.outputs.filename }}
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && needs.verify.outputs.channel != 'none'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-publish-${{ needs.verify.outputs.package }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: release
+      - name: Publish exactly the verified tarball via OIDC
+        env:
+          PACKAGE: ${{ needs.verify.outputs.package }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+          FILENAME: ${{ needs.verify.outputs.filename }}
+        run: |
+          npm view "$PACKAGE" versions --json > versions.json
+          node -e 'if ([].concat(require("./versions.json")).includes(process.env.VERSION)) { console.error("Version already published; refusing to overwrite or retag"); process.exit(1) }'
+          npm publish "release/$FILENAME" --tag "$CHANNEL" --access public --ignore-scripts
+          npm view "$PACKAGE@$VERSION" version --registry=https://registry.npmjs.org

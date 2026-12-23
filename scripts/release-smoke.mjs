@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { name, apply } from '../lib/index.js';
+import { makeSessionAlias, isSessionAlias, makeApprovalKey, isApprovalKey } from '../lib/bridge-core.js';
+assert.equal(name, 'cross-session-approval');
+assert.equal(typeof apply, 'function');
+const alias = makeSessionAlias('session-0123456789abcdef0123456789abcdef');
+assert(isSessionAlias(alias));
+assert.equal(alias, makeSessionAlias('session-0123456789abcdef0123456789abcdef'));
+assert(isApprovalKey(makeApprovalKey()));
+console.log('Bundle entry and deterministic alias smoke checks passed (not a real DSH host test).');
