@@ -41,6 +41,11 @@ jobs:
         run: |
           npm pack --ignore-scripts --json > pack.json
           node scripts/verify-release.mjs pack.json
+          # Exercise npm's local-tarball path parser before any publish job.
+          filename=$(node -p 'require("./pack.json")[0].filename')
+          mkdir -p "$RUNNER_TEMP/npm-path-check/release"
+          cp -- "$filename" "$RUNNER_TEMP/npm-path-check/release/$filename"
+          (cd "$RUNNER_TEMP/npm-path-check" && npm pack --dry-run --ignore-scripts --json "./release/$filename" > checked.json)
       - uses: actions/upload-artifact@v4
         with:
           name: npm-package
@@ -76,5 +81,6 @@ jobs:
         run: |
           npm view "$PACKAGE" versions --json > versions.json
           node -e 'if ([].concat(require("./versions.json")).includes(process.env.VERSION)) { console.error("Version already published; refusing to overwrite or retag"); process.exit(1) }'
-          npm publish "release/$FILENAME" --tag "$CHANNEL" --access public --ignore-scripts
+          test -f "./release/$FILENAME"
+          npm publish "./release/$FILENAME" --tag "$CHANNEL" --access public --ignore-scripts
           npm view "$PACKAGE@$VERSION" version --registry=https://registry.npmjs.org
