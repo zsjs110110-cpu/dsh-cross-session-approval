@@ -83,4 +83,17 @@ jobs:
           node -e 'if ([].concat(require("./versions.json")).includes(process.env.VERSION)) { console.error("Version already published; refusing to overwrite or retag"); process.exit(1) }'
           test -f "./release/$FILENAME"
           npm publish "./release/$FILENAME" --tag "$CHANNEL" --access public --ignore-scripts
-          npm view "$PACKAGE@$VERSION" version --registry=https://registry.npmjs.org
+          # Registry acceptance can precede public metadata propagation.
+          for attempt in $(seq 1 24); do
+            if observed=$(npm view "$PACKAGE@$VERSION" version --registry=https://registry.npmjs.org --prefer-online --fetch-retries=0 --fetch-timeout=10000 2>/dev/null) &&
+              [ "$observed" = "$VERSION" ] &&
+              npm view "$PACKAGE" dist-tags --json --registry=https://registry.npmjs.org --prefer-online --fetch-retries=0 --fetch-timeout=10000 > dist-tags.json 2>/dev/null &&
+              node -e 'const tags = require("./dist-tags.json"); process.exit(tags[process.env.CHANNEL] === process.env.VERSION ? 0 : 1)'; then
+              echo "Verified $PACKAGE@$VERSION on $CHANNEL"
+              exit 0
+            fi
+            echo "Registry is processing $PACKAGE@$VERSION (attempt $attempt/24)"
+            if [ "$attempt" -lt 24 ]; then sleep 15; fi
+          done
+          echo "::error::Publish was accepted, but version/tag visibility is unverified. Check the registry; do not publish again blindly."
+          exit 1
