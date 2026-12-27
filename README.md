@@ -1,6 +1,6 @@
-# dsh-cross-session-approval（0.3.13）
+# dsh-cross-session-approval（0.3.14）
 
-DeepSeek Harness（DSH）**0.2.x / 0.3.x** 的跨会话任务派发插件（bundle），提供 **10 个工具**：创建顶层持久会话、发送任务、回传结果、查询状态与消息、列出会话、批量投递、改名、归档及跨会话审批。
+DeepSeek Harness（DSH）**0.2.x / 0.3.x / 0.4.x** 的跨会话任务派发插件（bundle），提供 **10 个工具**：创建顶层持久会话、发送任务、回传结果、查询状态与消息、列出会话、批量投递、改名、归档及跨会话审批。
 
 插件包含跨会话审批桥、子会话权限夹紧（A：发布前三维；F：派生入口），以及用于会话寻址的 `cs_` base62 别名。创建任务后即可继续当前会话，任务结果通过回信返回。
 
@@ -8,16 +8,16 @@ DeepSeek Harness（DSH）**0.2.x / 0.3.x** 的跨会话任务派发插件（bund
 
 ## 安装与加载
 
-需要 Node.js **18 或以上**，以及已配置可用模型的 DeepSeek Harness **0.2.x / 0.3.x** profile。兼容性实现以 0.2.0-rc.2 为基线，并已针对 0.3.0-rc.3 适配；宿主要求为 `engines.dsh: >=0.2.0-rc.2 <0.4.0-0`（8 个 peer 依赖同范围；`-0` 上界排除 0.4 的预发布版），具体见 `package.json`。本插件是宿主 bundle，不是独立运行的 MCP 服务。
+需要 Node.js **18 或以上**，以及已配置可用模型的 DeepSeek Harness **0.2.x / 0.3.x / 0.4.x** profile。兼容性实现以 0.2.0-rc.2 为基线，并已针对 0.3.0-rc.3 与 0.4.0-rc.1 适配；宿主要求为 `engines.dsh: >=0.2.0-rc.2 <0.5.0-0`（8 个 peer 依赖同范围；`-0` 上界排除 0.5 的预发布版），具体见 `package.json`。本插件是宿主 bundle，不是独立运行的 MCP 服务。
 
-以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。插件已发布到 npm（`dsh-cross-session-approval@0.3.13`），安装方式有三种。
+以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。本分支版本为 `dsh-cross-session-approval@0.3.14`（尚未发布到 npm；发布后可用以下三种方式安装）。
 
-**方式一（npm，推荐）**：在目标 profile 目录下安装，npm 会自动解析 `@deepseek-ai/*` peer 依赖（`0.2.x / 0.3.x`）。
+**方式一（npm，推荐）**：在目标 profile 目录下安装，npm 会自动解析 `@deepseek-ai/*` peer 依赖（`0.2.x / 0.3.x / 0.4.x`）。
 
 ```powershell
 $profileDir = Join-Path $HOME ".dsh/profiles/dev"
 cd $profileDir
-npm install dsh-cross-session-approval@0.3.13
+npm install dsh-cross-session-approval@0.3.14
 ```
 
 **方式二（GitHub Release tarball）**：适用于通过 `dsh plugin` 安装的场景；awesome-dsh-plugin 市场目录也使用此 URL。
@@ -224,7 +224,7 @@ subagent 工厂、GUI 新建、普通远程 `session.create`、其他插件的�
 - 必需服务通过 Cordis `inject` 声明：`tools`、`agents`、`sessionPersistence`、`agentDefaultModel`、`agentPresets`、`workspaceRegistry`、`sessionQuery`、`sessionTitle`。缺少必需服务时，Cordis 可能使插件等待，工具不会完成注册。
 - 四个权限服务 `sandboxPolicy`、`permissionPresets`、`sessions`、`approval` 在运行时可选获取，不列入 `inject`。缺少任一服务会告警、停用桥并拒绝启用的 A/F 对应创建；其余工具仍可使用。`@deepseek-ai/dsh-scope` 导入失败只停用桥并告警，不关闭 A/F 或其他 9 个工具。
 - 投递使用运行时 Agent 的 `steer`、`followup`、`inject` 能力；会话持久化查询使用 `stat(id).header`。agent preset 通过投影与静态 header 解析，创建时写入 `meta.agentPreset`，恢复时优先使用登记的 preset。若 preset 解析/挂载失败，恢复会返回错误并**不投递消息**，不会生成只有插件工具的轻量 Agent；缺少 presetId 时回退 `agentPresets.defaultId`。
-- `package.json` 声明 8 个宿主 peer 依赖；兼容性实现以 DSH 0.2.0-rc.2 为基准，并已针对 DSH 0.3.0-rc.3 适配（见版本记录）；其他 0.2.x / 0.3.x 版本仍需验证服务契约。
+- `package.json` 声明 8 个宿主 peer 依赖；兼容性实现以 DSH 0.2.0-rc.2 为基准，并已针对 DSH 0.3.0-rc.3 与 0.4.0-rc.1 适配（见版本记录）；其他 0.2.x / 0.3.x / 0.4.x 版本仍需验证服务契约。
 
 | 路径 | 用途 |
 |---|---|
@@ -252,6 +252,7 @@ npm pack --dry-run
 
 ## 版本记录
 
+- **0.3.14**：适配 DSH 0.4.0-rc.1。`engines.dsh` 与 8 个 peer 依赖范围放宽为 `>=0.2.0-rc.2 <0.5.0-0`；逐项核对 0.4 升级指南后，本插件使用的 `agents.create/resume`、`workingDirectory`、`permissionPresets`、`sandboxPolicy`、`approval`、`sessionQuery.listSessions`、`sessionPersistence.stat`、`workspaceRegistry`、`tool` 注册与 `approval/request` 等事件契约仍兼容，本版未改运行时代码。已在真实 DSH 0.4.0-rc.1 桌面 profile 验证：插件热重载后 10 个工具恢复注册，`list` / `status` / `read` / `send` / `spawn` / `reply` / `rename` / `approve` 可用；真实审批桥全链路（workspace-write/ask 的 owner 创建 read-only 子会话 → 子会话申请 workspace-write → owner 用 `apv_` key 批准 → 子会话 `allowed-once` 写入成功）通过。
 - **0.3.13**：适配 DSH 0.3.0-rc.3。宿主版本声明放宽为 `>=0.2.0-rc.2 <0.4.0-0`（`engines.dsh` 与 peer 依赖）；“当前工作区”改读 `workingDirectory` 投影（跟随 `enter_worktree`），列表与别名解析随之统一；F 夹紧改到 `agent/created`，失败直接中止创建/恢复（不吞错降级），工作区仍按源当前工作区收敛、历史根不自动放行；模型选择改用 `agent.model.select(...)`（0.3.0 的 `installModelSelection` 只接收 `agentCtx`，旧选择快照参数无效）；不再依赖 `approval.effectivePolicy`、`permissionPresets.permissionState` 两个 TS private 方法，改用公开状态读取；`parseSandboxMode` 兼容 0.3.0 带执行主机名的 reason。真实宿主全链路测试补充：`cross_session_spawn` 的 `reply_to` 传 `cs_` 别名时，先解析成真实 id 再写入登记表 `leadSessionId`，修复另开工作区的子会话按别名回信失败（旧实现把别名原文当候选 id，`resolveSessionRef` 无法换回真实会话）。
 - **0.3.12**：修复 DSH 0.2.2-rc.1 下 `cross_session_spawn` 报 `cannot append before session/created completes` 的问题（issue #3）。根因：宿主在 `session/created` 同步广播期间把 Session 设为只读（`announcement !== "complete"` 时 `append` 被拒），而本插件原先在 `session/created` 监听器内同步 `append` 权限事件，第一条即被拒。修复分两支：①**spawn**——监听器只绑定会话实例不再 append，`agents.create` 返回后（广播已完成）再执行 `clampAfterCreation` 夹紧，对明确的时序错误做有限重试；②**fork**——同样走 `agents.create` 触发同一广播，原先同步 `clampDerivedPermission` 也会撞只读窗口。现在 `strict` 模式保留同步预检（源未加载 ⇒ 广播失败 ⇒ fork 被拒），`cap` 模式把派生夹紧推迟到广播结束后的微任务，失败则把会话隔离为最严档位（`never`/`read-only`，fail-closed 而非只告警）。
 - **0.3.11**：修复冷恢复/创建时 agent preset 挂载失败被静默吞掉的问题。`installPreset` 不再返回 `undefined` 后继续组合：presetId 缺失时回退宿主 `agentPresets.defaultId`（旧版服务由 `mount()` 使用默认语义），请求的 preset 失败时尝试默认 preset；默认 preset 也失败或 `agentPresets` 服务缺失时抛错，`cross_session_send` 返回错误并**不投递消息**。对应 issue #1。
