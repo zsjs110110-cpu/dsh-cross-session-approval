@@ -63,10 +63,11 @@ jobs:
       group: npm-publish-${{ needs.verify.outputs.package }}
       cancel-in-progress: false
     steps:
+      # 不能传 registry-url：actions/setup-node 会写入占位 NODE_AUTH_TOKEN，
+      # 导致 npm 不再走 OIDC Trusted Publishing，发布 PUT 被 npm 以 404 拒绝。
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
