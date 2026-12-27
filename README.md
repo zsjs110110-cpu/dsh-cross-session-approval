@@ -10,7 +10,7 @@ DeepSeek Harness（DSH）**0.2.x / 0.3.x / 0.4.x** 的跨会话任务派发插�
 
 需要 Node.js **18 或以上**，以及已配置可用模型的 DeepSeek Harness **0.2.x / 0.3.x / 0.4.x** profile。兼容性实现以 0.2.0-rc.2 为基线，并已针对 0.3.0-rc.3 与 0.4.0-rc.1 适配；宿主要求为 `engines.dsh: >=0.2.0-rc.2 <0.5.0-0`（8 个 peer 依赖同范围；`-0` 上界排除 0.5 的预发布版），具体见 `package.json`。本插件是宿主 bundle，不是独立运行的 MCP 服务。
 
-以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。本分支版本为 `dsh-cross-session-approval@0.3.14`（尚未发布到 npm；发布后可用以下三种方式安装）。
+以下以名为 `dev` 的 profile 为例；请替换为实际 profile 名。插件已发布到 npm（`dsh-cross-session-approval@0.3.14`），安装方式有三种。
 
 **方式一（npm，推荐）**：在目标 profile 目录下安装，npm 会自动解析 `@deepseek-ai/*` peer 依赖（`0.2.x / 0.3.x / 0.4.x`）。
 
