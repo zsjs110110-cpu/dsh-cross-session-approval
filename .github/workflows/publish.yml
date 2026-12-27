@@ -79,6 +79,7 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           CHANNEL: ${{ needs.verify.outputs.channel }}
           FILENAME: ${{ needs.verify.outputs.filename }}
+          NPM_CONFIG_LOGLEVEL: verbose
         run: |
           npm view "$PACKAGE" versions --json > versions.json
           node -e 'if ([].concat(require("./versions.json")).includes(process.env.VERSION)) { console.error("Version already published; refusing to overwrite or retag"); process.exit(1) }'
